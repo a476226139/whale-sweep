@@ -108,7 +108,7 @@ h1{font-size:18px;font-weight:600;letter-spacing:.3em;margin:0 0 3px;color:#0b5d
     <span>最佳 <b id="best">--</b></span>
   </div>
   <div id="board"></div>
-  <div class="hint">右键/长按循环：泡泡 → 问号 → 空 · 点已翻开的格子可再掀一圈</div>
+  <div class="hint">右键/长按循环：泡泡 → 问号 → 空 · 插够泡泡后点数字可掀一圈</div>
   <div id="msg"></div>
   <div class="overlay" id="over"><p id="overText"></p><small id="overSub"></small><button id="again">再来一局</button></div>
   <div class="gate" id="gate"><p>轻点一下，下水</p><small>声音和背景音乐会从这一刻开始</small></div>
@@ -145,7 +145,7 @@ const overSub=document.getElementById('overSub');
 const musicBtn=document.getElementById('musicBtn');
 const gate=document.getElementById('gate');
 
-/* ---------- 声音：轻一点，别扎耳朵 ---------- */
+/* ---------- 声音 ---------- */
 let actx=null,master=null,bgmBus=null,bgmTimer=null,bgmStep=0,bgmNext=0,musicOn=true;
 function makeImpulse(sec,decay){
   const rate=actx.sampleRate,len=Math.floor(rate*sec);
@@ -195,6 +195,7 @@ function sfxMark(){softTone(659.25,0.09,0.035);}
 function sfxUndo(){softTone(392,0.12,0.05);}
 function sfxLose(){softTone(220,0.6,0.09);softTone(164.81,0.9,0.07,actx.currentTime+0.12);}
 function sfxWin(){[523.25,659.25,783.99,1046.5].forEach((f,i)=>softTone(f,0.5,0.06,actx.currentTime+i*0.14));}
+function sfxDeny(){softTone(300,0.1,0.035);}
 const CHORDS=[
   [261.63,329.63,392.00],
   [220.00,261.63,329.63],
@@ -440,8 +441,22 @@ function reveal(c,fromFlood){
   }
   checkWin();
 }
+
+/* 掀一圈：周围插够泡泡才准掀，和经典规则一致 */
 function openAround(c){
   if(over)return;
+  let fl=0;
+  for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
+    if(!dx&&!dy)continue;
+    const n=at(c.x+dx,c.y+dy);
+    if(n&&n.state===2)fl++;
+  }
+  if(c.near>0&&fl<c.near){
+    sfxDeny();
+    msgEl.textContent='还差 '+(c.near-fl)+' 个泡泡。';
+    setTimeout(()=>{if(msgEl.textContent.indexOf('还差')===0)msgEl.textContent='';},1200);
+    return;
+  }
   for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
     if(!dx&&!dy)continue;
     const n=at(c.x+dx,c.y+dy);
