@@ -239,7 +239,8 @@ function startBGM(){
 }
 
 /* ---------- 棋盘 ---------- */
-function bestKey(){return 'whale-sweep-best-'+level;}
+/* 存储键 v2：旧规则（点开就白掀）刷出来的成绩不再算数 */
+function bestKey(){return 'whale-sweep-best-v2-'+level;}
 function getBest(){try{return parseInt(localStorage.getItem(bestKey())||'0',10)||0;}catch(e){return 0;}}
 function setBest(v){try{localStorage.setItem(bestKey(),String(v));}catch(e){}}
 function fmt(s){const m=Math.floor(s/60),x=s%60;return m+':'+String(x).padStart(2,'0');}
@@ -442,7 +443,6 @@ function reveal(c,fromFlood){
   checkWin();
 }
 
-/* 掀一圈：周围插够泡泡才准掀，和经典规则一致 */
 function openAround(c){
   if(over)return;
   let fl=0;
