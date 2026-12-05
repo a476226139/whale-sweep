@@ -94,6 +94,7 @@ h1{font-size:18px;font-weight:600;letter-spacing:.3em;margin:0 0 3px;color:#0b5d
       <button class="chip on" data-lv="easy">初</button>
       <button class="chip" data-lv="mid">中</button>
       <button class="chip" data-lv="hard">高</button>
+      <button class="chip" data-lv="daily">日</button>
     </div>
     <div class="tools">
       <button class="mode" id="modeBtn">挖</button>
@@ -131,6 +132,7 @@ const LEVELS={easy:{w:9,h:9,m:10,name:'NINE BY NINE · TEN NETS'},mid:{w:16,h:16
 let W=9,H=9,M=10,level='easy';
 let cells=[],started=false,over=false,flags=0,opened=0,mode='dig';
 let elapsed=0,timerId=null,undoStack=[];
+let daily=false,rng=Math.random,dailyLabel='';
 const wrapEl=document.getElementById('wrap');
 const boardEl=document.getElementById('board');
 const minesEl=document.getElementById('mines');
@@ -239,8 +241,16 @@ function startBGM(){
 }
 
 /* ---------- 棋盘 ---------- */
-/* 存储键 v2：旧规则（点开就白掀）刷出来的成绩不再算数 */
-function bestKey(){return 'whale-sweep-best-v2-'+level;}
+function daySeed(){const d=new Date();return d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate();}
+function makeRng(seed){
+  let a=seed>>>0;
+  return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296;};
+}
+/* 存储键 v2：旧规则（点开就白掀）刷出来的成绩不再算数；每日一局按日期单独记 */
+function bestKey(){
+  if(daily)return 'whale-sweep-daily-'+daySeed();
+  return 'whale-sweep-best-v2-'+level;
+}
 function getBest(){try{return parseInt(localStorage.getItem(bestKey())||'0',10)||0;}catch(e){return 0;}}
 function setBest(v){try{localStorage.setItem(bestKey(),String(v));}catch(e){}}
 function fmt(s){const m=Math.floor(s/60),x=s%60;return m+':'+String(x).padStart(2,'0');}
@@ -249,9 +259,20 @@ function updateBest(){
   bestEl.textContent=b?fmt(b):'--';
 }
 
-function reset(){
-  const L=LEVELS[level];W=L.w;H=L.h;M=L.m;
-  subEl.textContent=L.name;
+function reset(useDaily){
+  daily=!!useDaily;
+  let L;
+  if(daily){
+    L=LEVELS.easy;
+    rng=makeRng(daySeed());
+    const d=new Date();
+    dailyLabel=d.getFullYear()+'.'+(d.getMonth()+1)+'.'+d.getDate();
+  }else{
+    L=LEVELS[level];
+    rng=Math.random;
+  }
+  W=L.w;H=L.h;M=L.m;
+  subEl.textContent=daily?('DAILY · '+dailyLabel):L.name;
   cells=[];started=false;over=false;flags=0;opened=0;mode='dig';elapsed=0;undoStack=[];
   clearInterval(timerId);timerId=null;timeEl.textContent='0:00';
   document.getElementById('modeBtn').textContent='挖';
@@ -297,7 +318,7 @@ function placeMines(sx,sy){
   }
   const pool=[];
   for(let i=0;i<W*H;i++)if(!safe.has(i))pool.push(i);
-  for(let i=pool.length-1;i>0;i--){const j=(Math.random()*(i+1))|0;const t=pool[i];pool[i]=pool[j];pool[j]=t;}
+  for(let i=pool.length-1;i>0;i--){const j=(rng()*(i+1))|0;const t=pool[i];pool[i]=pool[j];pool[j]=t;}
   for(const c of cells){c.mine=false;c.near=0;}
   for(let k=0;k<M&&k<pool.length;k++)cells[pool[k]].mine=true;
   for(const c of cells){
@@ -547,9 +568,14 @@ musicBtn.addEventListener('click',e=>{
 });
 document.querySelectorAll('.chip').forEach(b=>{
   b.addEventListener('click',()=>{
-    level=b.dataset.lv;
+    const lv=b.dataset.lv;
     document.querySelectorAll('.chip').forEach(x=>x.classList.toggle('on',x===b));
-    reset();
+    if(lv==='daily'){
+      reset(true);
+    }else{
+      level=lv;
+      reset(false);
+    }
   });
 });
 function enterWater(){
@@ -559,9 +585,9 @@ function enterWater(){
 }
 gate.addEventListener('pointerdown',enterWater);
 gate.addEventListener('click',enterWater);
-document.getElementById('again').addEventListener('click',()=>{overlay.classList.remove('show');reset();});
+document.getElementById('again').addEventListener('click',()=>{overlay.classList.remove('show');reset(daily);});
 window.addEventListener('resize',()=>{wrapEl.style.width=Math.min(window.innerWidth*0.96, W*46+30)+'px';});
-reset();
+reset(false);
 </script>
 </body>
 </html>
